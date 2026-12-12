@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Site access · Quiet Focus</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="pause">
+    <main class="gate">
+      <header>
+        <span class="brand"
+          ><span class="logo" aria-hidden="true">◒</span>Quiet Focus</span
+        >
+      </header>
+      <div class="orb" aria-hidden="true"></div>
+      <p id="host"></p>
+      <h1 id="title">Checking access…</h1>
+      <p id="reason"></p>
+      <form id="decision">
+        <label id="typing" hidden
+          >Type <strong id="words"></strong
+          ><input id="answer" autocomplete="off" spellcheck="false"
+        /></label>
+        <div class="actions">
+          <button type="button" id="leave" class="primary">Leave site</button
+          ><button id="continue" hidden>Continue</button
+          ><button type="button" id="retry" hidden>Try again</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+    <script type="module" src="pause.js"></script>
+  </body>
+</html>

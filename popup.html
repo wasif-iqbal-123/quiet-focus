@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Overview · Quiet Focus</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="popup">
+    <header>
+      <span class="brand"
+        ><span class="logo" aria-hidden="true">◒</span>Quiet Focus</span
+      >
+      <button type="button" id="options">Settings</button>
+    </header>
+    <main>
+      <h1 id="current">This tab</h1>
+      <p id="summary" aria-live="polite">Checking your site rules…</p>
+      <p id="status" role="status"></p>
+      <section id="quick" hidden>
+        <button class="block-action" type="button" id="quickblock">
+          Block entire site
+        </button>
+        <div id="quicktimers" class="quick-timers">
+          <form id="quickpause" class="quick-rule">
+            <h2>Pause before opening</h2>
+            <p class="hint">Show a wait screen before the site opens.</p>
+            <div class="quick-fields">
+              <label
+                >Seconds<input
+                  id="pauseamount"
+                  type="number"
+                  min="1"
+                  max="600"
+                  value="90"
+                  required
+              /></label>
+              <button>Set pause</button>
+            </div>
+          </form>
+          <form id="quicklimit" class="quick-rule">
+            <h2>Daily site limit</h2>
+            <p class="hint">Block the site once its daily minutes run out.</p>
+            <div class="quick-fields">
+              <label
+                >Minutes per day<input
+                  id="limitamount"
+                  type="number"
+                  min="1"
+                  max="1440"
+                  value="20"
+                  required
+              /></label>
+              <button>Set limit</button>
+            </div>
+          </form>
+        </div>
+        <div class="actions">
+          <button type="button" id="site">Site rule details</button>
+        </div>
+      </section>
+      <details class="card popup-focus">
+        <summary>Focus session</summary>
+        <form id="session" class="quick-fields">
+          <label
+            >Minutes<input
+              id="length"
+              type="number"
+              min="1"
+              max="1440"
+              value="25"
+              required
+          /></label>
+          <button>Start on listed sites</button>
+        </form>
+      </details>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

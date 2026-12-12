@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Settings · Quiet Focus</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="">
+    <header class="top">
+      <span class="brand"
+        ><span class="logo" aria-hidden="true">◒</span>Quiet Focus</span
+      ><span>Local browser settings</span>
+    </header>
+    <div class="layout">
+      <aside>
+        <nav aria-label="Settings sections">
+          <button data-tab="visibility">Visibility</button
+          ><button data-tab="rules">Site rules</button
+          ><button data-tab="activity">Activity</button
+          ><button data-tab="preferences">Preferences</button>
+        </nav>
+      </aside>
+      <main class="workspace">
+        <div id="notice" role="status" aria-live="polite"></div>
+        <form class="card" id="unlock" hidden>
+          <h2>Settings are locked</h2>
+          <label id="passlabel"
+            >Password<input
+              id="pass"
+              type="password"
+              autocomplete="current-password" /></label
+          ><label id="phraselabel"
+            ><span id="phrase"></span
+            ><input id="phraseinput" autocomplete="off" /></label
+          ><button>Unlock for five minutes</button>
+        </form>
+        <section id="visibility" class="pane">
+          <h1>Visibility</h1>
+          <p>Hide distracting parts of a site, or block the whole site.</p>
+          <div id="sites" class="chips"></div>
+          <div class="card block-card">
+            <label class="site-switch" for="siteblock">
+              <span
+                ><strong id="blocklabel">Block the entire site</strong>
+                <small id="blockhint"
+                  >Blocks every page until you turn it off.</small
+                ></span
+              >
+              <input
+                type="checkbox"
+                id="siteblock"
+                role="switch"
+                aria-describedby="blockhint"
+              />
+            </label>
+          </div>
+          <div class="card">
+            <h2 id="sitename"></h2>
+            <div id="switches"></div>
+          </div>
+          <details class="card">
+            <summary>Visibility breaks</summary>
+            <p class="hint">
+              Temporarily show hidden page sections. Full-site blocks and daily
+              limits still apply.
+            </p>
+            <div class="actions">
+              <label
+                >Pause controls for<select id="breaklength">
+                  <option value="5">5 minutes</option>
+                  <option value="30">30 minutes</option>
+                  <option value="60">1 hour</option>
+                  <option value="1440">1 day</option>
+                </select></label
+              ><button type="button" id="break">Start break</button
+              ><button type="button" id="resume">Resume now</button>
+            </div>
+            <p id="breakinfo"></p>
+            <form id="visualSchedule">
+              <label class="check"
+                ><input type="checkbox" id="usebreak" />Use a recurring
+                break</label
+              >
+              <fieldset class="days" id="breakdays">
+                <legend>Active days</legend>
+                <label
+                  ><input type="checkbox" value="0" checked /><span
+                    >Sun</span
+                  ></label
+                ><label
+                  ><input type="checkbox" value="1" checked /><span
+                    >Mon</span
+                  ></label
+                ><label
+                  ><input type="checkbox" value="2" checked /><span
+                    >Tue</span
+                  ></label
+                ><label
+                  ><input type="checkbox" value="3" checked /><span
+                    >Wed</span
+                  ></label
+                ><label
+                  ><input type="checkbox" value="4" checked /><span
+                    >Thu</span
+                  ></label
+                ><label
+                  ><input type="checkbox" value="5" checked /><span
+                    >Fri</span
+                  ></label
+                ><label
+                  ><input type="checkbox" value="6" checked /><span
+                    >Sat</span
+                  ></label
+                >
+              </fieldset>
+              <div class="fields">
+                <label
+                  >From<input
+                    type="time"
+                    id="breakstart"
+                    value="18:00" /></label
+                ><label
+                  >Until<input type="time" id="breakend" value="19:00"
+                /></label>
+              </div>
+              <button>Save recurring break</button>
+            </form>
+          </details>
+        </section>
+        <section id="rules" class="pane" hidden>
+          <h1>Site rules</h1>
+          <p>
+            Set a rule for a whole domain or a specific page. The most specific
+            active rule applies unless a full-site block is on.
+          </p>
+          <div class="card" id="blockedcard" hidden>
+            <h2>Fully blocked sites</h2>
+            <p class="hint">
+              These sites stay blocked until you remove the full block.
+            </p>
+            <div id="blockedlist"></div>
+          </div>
+          <div class="card" id="policycard" hidden>
+            <h2>Saved site rules</h2>
+            <div id="policylist"></div>
+          </div>
+          <form id="ruleform" class="card">
+            <h2 id="ruletitle">Add a site rule</h2>
+            <label
+              >Domain or page path<input
+                id="target"
+                placeholder="youtube.com or youtube.com/feed/subscriptions"
+                required
+                maxlength="450" /></label
+            ><label
+              >Action<select id="mode">
+                <option value="manage">
+                  Set an entry pause or daily limit
+                </option>
+                <option value="block">Block access during schedule</option>
+                <option value="allow">Allow as an exception</option>
+              </select></label
+            >
+            <p class="hint" id="modehint"></p>
+            <div id="managed">
+              <section class="setting-group">
+                <h3>
+                  Entry pause <span class="setting-name">one sec style</span>
+                </h3>
+                <p class="hint">
+                  Opening the site shows a wait screen. When the wait ends, you
+                  can choose to continue. Use 60 or 120 seconds for a one- or
+                  two-minute pause. Set it to 0 to turn it off.
+                </p>
+                <div class="fields">
+                  <label
+                    >Wait before opening (seconds)<input
+                      id="pause"
+                      type="number"
+                      min="0"
+                      max="600"
+                      value="0"
+                      required
+                  /></label>
+                  <label
+                    >Activity on the wait screen<select id="exercise">
+                      <option value="breathe">Breathing pause</option>
+                      <option value="type">Type three words</option>
+                    </select></label
+                  >
+                </div>
+                <details class="advanced">
+                  <summary>Repeat and return settings</summary>
+                  <div class="fields">
+                    <label
+                      >Repeat after (minutes)<input
+                        id="repeat"
+                        type="number"
+                        min="0"
+                        max="1440"
+                        value="0"
+                        required
+                    /></label>
+                    <label
+                      >Return grace (minutes)<input
+                        id="grace"
+                        type="number"
+                        min="0"
+                        max="1440"
+                        value="5"
+                        required
+                    /></label>
+                  </div>
+                  <p class="hint">
+                    Set a repeat interval to show the pause again during a
+                    visit. Return grace is how long you can switch away and come
+                    back to the same tab before another pause. A repeat interval
+                    of 0 turns off reminders. A return grace of 0 requires a new
+                    pause after switching away.
+                  </p>
+                </details>
+              </section>
+              <section class="setting-group">
+                <h3>
+                  Daily allowance
+                  <span class="setting-name">StayFocusd style</span>
+                </h3>
+                <p class="hint">
+                  The timer counts while the site is your active tab and you’re
+                  using the computer. When your minutes run out, the site is
+                  blocked until the daily allowance resets at midnight. Set it
+                  to 0 to turn off this site’s allowance.
+                </p>
+                <label
+                  >Minutes per day<input
+                    id="minutes"
+                    type="number"
+                    min="0"
+                    max="1440"
+                    value="0"
+                    required
+                /></label>
+                <label class="check"
+                  ><input id="pooled" type="checkbox" />Use the shared daily
+                  allowance too</label
+                >
+              </section>
+              <details class="setting-group advanced">
+                <summary>Hide elements on matching pages</summary>
+                <fieldset class="days" id="elements">
+                  <legend class="sr-only">Elements to hide</legend>
+                  <label><input type="checkbox" value="images" />Images</label>
+                  <label><input type="checkbox" value="video" />Videos</label>
+                  <label><input type="checkbox" value="forms" />Forms</label>
+                </fieldset>
+              </details>
+            </div>
+            <fieldset class="days" id="ruledays">
+              <legend>Active days</legend>
+              <label
+                ><input type="checkbox" value="0" checked /><span
+                  >Sun</span
+                ></label
+              ><label
+                ><input type="checkbox" value="1" checked /><span
+                  >Mon</span
+                ></label
+              ><label
+                ><input type="checkbox" value="2" checked /><span
+                  >Tue</span
+                ></label
+              ><label
+                ><input type="checkbox" value="3" checked /><span
+                  >Wed</span
+                ></label
+              ><label
+                ><input type="checkbox" value="4" checked /><span
+                  >Thu</span
+                ></label
+              ><label
+                ><input type="checkbox" value="5" checked /><span
+                  >Fri</span
+                ></label
+              ><label
+                ><input type="checkbox" value="6" checked /><span
+                  >Sat</span
+                ></label
+              >
+            </fieldset>
+            <div class="fields">
+              <label
+                >From<input
+                  type="time"
+                  value="00:00"
+                  id="start"
+                  required /></label
+              ><label
+                >Until<input type="time" value="00:00" id="end" required
+              /></label>
+            </div>
+            <p class="hint">
+              Equal times cover the whole day. Leave every day selected to apply
+              the rule daily. An overnight schedule starts on the selected day.
+            </p>
+            <div class="actions">
+              <button class="primary">Save site rule</button
+              ><button type="button" id="clear">Clear form</button>
+            </div>
+          </form>
+          <form id="poolform" class="card">
+            <h2>Shared daily allowance</h2>
+            <p class="hint">
+              Sites that use this option draw from one daily pool. When the pool
+              runs out, each participating site is blocked. Set it to 0 to
+              disable the pool.
+            </p>
+            <label
+              >Minutes across sites in the shared allowance<input
+                id="pool"
+                type="number"
+                min="0"
+                max="1440"
+                required /></label
+            ><button>Save allowance</button>
+          </form>
+          <form id="strictform" class="card">
+            <h2>Focus session</h2>
+            <p>
+              Locks settings and blocks the chosen sites until the session ends.
+              Scheduled allow exceptions still apply.
+            </p>
+            <div class="fields">
+              <label
+                >Duration in minutes<input
+                  type="number"
+                  id="strictminutes"
+                  value="25"
+                  min="1"
+                  max="1440"
+                  required /></label
+              ><label
+                >Sites to block<select id="strictscope">
+                  <option value="listed">
+                    Listed managed and blocked sites
+                  </option>
+                  <option value="all">All websites except allowed pages</option>
+                </select></label
+              >
+            </div>
+            <button>Start focus session</button>
+            <p id="strictinfo"></p>
+          </form>
+        </section>
+        <section id="activity" class="pane" hidden>
+          <h1>Activity</h1>
+          <p>
+            Time spent on managed sites in the focused tab while you're active.
+            Daily allowances follow your computer's local time.
+          </p>
+          <div class="card">
+            <label>Day<select id="date"></select></label>
+            <div id="stats"></div>
+          </div>
+        </section>
+        <section id="preferences" class="pane" hidden>
+          <h1>Preferences</h1>
+          <div class="card">
+            <h2>Visibility rule updates</h2>
+            <p>
+              Quiet Focus looks for familiar page labels and sections when a
+              site changes its layout. While page-hiding is enabled, it also
+              checks its local rules file every five minutes and applies changes
+              to open tabs.
+            </p>
+            <p id="packinfo" class="hint"></p>
+            <details class="advanced" id="advancedrules">
+              <summary>Custom rules and online updates</summary>
+              <p class="hint">
+                Custom selectors take priority over the local rules for the
+                features they cover. Leave the HTTPS URL blank for local-only
+                updates.
+              </p>
+              <div class="actions">
+                <button type="button" id="export">Export rules</button>
+                <label class="file"
+                  >Import rules<input
+                    id="import"
+                    type="file"
+                    accept=".json,application/json"
+                /></label>
+                <button type="button" id="resetpack">Use local rules</button>
+              </div>
+              <form id="feedform">
+                <label
+                  >Optional HTTPS update URL<input
+                    type="url"
+                    id="feed"
+                    placeholder="https://your-domain.example/rules.json"
+                /></label>
+                <p class="hint">An enabled online source is checked daily.</p>
+                <div class="actions">
+                  <button>Save update source</button>
+                  <button type="button" id="check">Check now</button>
+                </div>
+              </form>
+              <p id="feedinfo" class="hint"></p>
+            </details>
+          </div>
+          <form id="protection" class="card">
+            <h2>Settings lock</h2>
+            <label class="check"
+              ><input id="challenge" type="checkbox" />Require a typing
+              challenge to edit settings</label
+            ><label
+              >Set or replace password<input
+                id="newpass"
+                type="password"
+                autocomplete="new-password"
+                minlength="6" /></label
+            ><label class="check" id="removePassLabel"
+              ><input id="removepass" type="checkbox" />Remove saved
+              password</label
+            ><button>Save lock settings</button>
+          </form>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="settings.js"></script>
+  </body>
+</html>

@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "version": 2,
+  "sites": {
+    "youtube": {
+      "home": [
+        "ytd-browse[page-subtype='home'] ytd-rich-grid-renderer",
+        "ytm-browse ytm-rich-grid-renderer"
+      ],
+      "shorts": [
+        "ytd-reel-shelf-renderer",
+        "ytd-rich-shelf-renderer[is-shorts]",
+        "ytm-shorts-lockup-view-model",
+        "ytd-rich-section-renderer:has(a[href^='/shorts/'])",
+        "ytd-guide-entry-renderer:has(a[href^='/shorts'])",
+        "ytd-mini-guide-entry-renderer:has(a[href^='/shorts'])",
+        "ytd-rich-item-renderer:has(a[href^='/shorts/'])",
+        "ytd-video-renderer:has(a[href^='/shorts/'])"
+      ],
+      "comments": [
+        "ytd-comments",
+        "ytm-comment-section-renderer",
+        "ytd-engagement-panel-section-list-renderer[target-id='engagement-panel-comments-section']"
+      ],
+      "related": [
+        "ytd-watch-next-secondary-results-renderer",
+        "ytm-item-section-renderer[section-identifier='related-items']"
+      ],
+      "sidebar": ["ytd-watch-flexy #secondary", "ytd-watch-grid #secondary"],
+      "chat": [
+        "ytd-live-chat-frame",
+        "ytd-engagement-panel-section-list-renderer[target-id='live-chat']"
+      ],
+      "playlist": ["ytd-playlist-panel-renderer"],
+      "endwall": [
+        ".ytp-endscreen-content",
+        ".ytp-videowall-still",
+        ".ytp-endscreen-previous",
+        ".ytp-endscreen-next",
+        ".html5-video-player.ended-mode .ytp-fullscreen-grid",
+        ".html5-video-player.ended-mode .ytp-modern-videowall-still",
+        ".ytp-autonav-endscreen-link-container",
+        ".ytp-autonav-endscreen-upnext-thumbnail",
+        ".ytp-autonav-endscreen-upnext-title",
+        ".ytp-autonav-endscreen-upnext-author"
+      ],
+      "cards": [
+        ".ytp-ce-element",
+        ".ytp-cards-button",
+        ".ytp-cards-teaser",
+        ".annotation",
+        ".ytp-endscreen-content",
+        ".ytp-videowall-still",
+        ".ytp-endscreen-previous",
+        ".ytp-endscreen-next",
+        ".html5-video-player.ended-mode .ytp-fullscreen-grid",
+        ".html5-video-player.ended-mode .ytp-modern-videowall-still",
+        ".ytp-autonav-endscreen-link-container",
+        ".ytp-autonav-endscreen-upnext-thumbnail",
+        ".ytp-autonav-endscreen-upnext-title",
+        ".ytp-autonav-endscreen-upnext-author"
+      ],
+      "mix": [
+        "ytd-radio-renderer",
+        "ytd-compact-radio-renderer",
+        "ytd-lockup-view-model:has(a[href*='list=RD'])"
+      ],
+      "merch": [
+        "ytd-merch-shelf-renderer",
+        "ytd-ticket-shelf-renderer",
+        "ytd-donation-shelf-renderer"
+      ],
+      "info": ["ytd-watch-metadata", "#info-contents"],
+      "buttons": ["ytd-watch-metadata #actions"],
+      "channel": ["ytd-watch-metadata #owner", "ytd-video-owner-renderer"],
+      "description": ["ytd-watch-metadata #description"],
+      "header": ["ytd-masthead", "ytm-mobile-topbar-renderer"],
+      "bell": ["ytd-notification-topbar-button-renderer"],
+      "explore": [
+        "ytd-guide-entry-renderer:has(a[href^='/feed/explore'])",
+        "ytd-guide-entry-renderer:has(a[href^='/feed/trending'])"
+      ],
+      "more": [
+        "ytd-guide-entry-renderer:has(a[href*='music.youtube.com'])",
+        "ytd-guide-entry-renderer:has(a[href^='/premium'])",
+        "ytd-guide-entry-renderer:has(a[href*='youtubekids.com'])"
+      ],
+      "subs": [
+        "ytd-guide-entry-renderer:has(a[href='/feed/subscriptions'])",
+        "ytd-mini-guide-entry-renderer:has(a[href='/feed/subscriptions'])"
+      ],
+      "news": [
+        "ytd-breaking-news-renderer",
+        "ytd-rich-section-renderer:has(a[href*='/news'])"
+      ],
+      "search": [
+        "ytd-search ytd-shelf-renderer",
+        "ytd-search ytd-horizontal-card-list-renderer"
+      ],
+      "thumb": [
+        "ytd-thumbnail img",
+        "yt-thumbnail-view-model img",
+        ".ytp-videowall-still-image"
+      ],
+      "blur": [
+        "ytd-thumbnail img",
+        "yt-thumbnail-view-model img",
+        ".ytp-videowall-still-image"
+      ]
+    },
+    "instagram": {
+      "feed": ["main article", "main [role='feed']", "[role='main'] article"],
+      "reels": ["a[href='/reels/']", "a[href='/reels']"],
+      "explore": ["a[href='/explore/']", "a[href='/explore']"],
+      "stories": [
+        "main ul:has(a[href^='/stories/'])",
+        "main a[href^='/stories/']"
+      ],
+      "likes": [
+        "article a[href$='/liked_by/']",
+        "article a[href*='/comments/']"
+      ],
+      "suggested": [
+        "[aria-label='Suggested for you']",
+        "[data-testid='suggested-users']"
+      ]
+    },
+    "facebook": {
+      "feed": ["[role='feed']", "[role='main'] [data-pagelet^='FeedUnit']"],
+      "stories": ["[data-pagelet='Stories']", "[aria-label='Stories']"],
+      "chat": [
+        "[data-pagelet='RightRail'] [aria-label='Contacts']",
+        "[role='complementary'] [aria-label='Contacts']"
+      ],
+      "likes": [
+        "[aria-label='Like']",
+        "[aria-label='Leave a comment']",
+        "[aria-label='Comment']"
+      ],
+      "market": [
+        "a[href^='/marketplace']",
+        "a[href*='facebook.com/marketplace']"
+      ],
+      "watch": ["a[href^='/watch']", "a[href*='facebook.com/watch']"]
+    },
+    "x": {
+      "feed": [
+        "[data-testid='primaryColumn'] section[role='region']",
+        "[aria-label^='Timeline: Home']"
+      ],
+      "trends": [
+        "[data-testid='trend']",
+        "[aria-label='Timeline: Trending now']"
+      ],
+      "follow": [
+        "[aria-label='Who to follow']",
+        "[data-testid='sidebarColumn'] [data-testid='UserCell']"
+      ],
+      "topics": ["[aria-label='Topics to follow']", "a[href^='/i/topics/']"],
+      "media": [
+        "[data-testid='tweetPhoto']",
+        "[data-testid='videoPlayer']",
+        "[data-testid='card.wrapper']"
+      ]
+    },
+    "linkedin": {
+      "feed": [
+        ".scaffold-finite-scroll",
+        ".feed-shared-update-v2",
+        "[data-urn^='urn:li:activity']"
+      ],
+      "news": [
+        ".news-module",
+        ".feed-news-module",
+        "[aria-label='LinkedIn News']"
+      ],
+      "chat": [".msg-overlay-container", "#msg-overlay"],
+      "likes": [
+        ".social-details-social-counts",
+        ".social-actions-bar",
+        ".comments-comments-list"
+      ]
+    },
+    "reddit": {
+      "feed": [
+        "shreddit-feed",
+        "shreddit-post",
+        "#siteTable",
+        "[data-testid='post-container']"
+      ]
+    }
+  }
+}

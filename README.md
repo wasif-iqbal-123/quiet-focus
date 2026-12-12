@@ -1,0 +1,24 @@
+# Quiet Focus for Brave
+
+Quiet Focus is a local browser extension for hiding distracting page sections, pausing before you visit a site, setting daily time limits, and blocking sites. It runs in desktop Brave on Windows and Linux with no build step.
+
+## Install
+
+1. Sign in to GitHub and download the ZIP from **Releases**. You can also use **Code → Download ZIP** to get the latest repository snapshot.
+2. Extract the ZIP somewhere you plan to keep it. Open the extracted folder and check that it contains `manifest.json`.
+3. In Brave, open `brave://extensions`, turn on **Developer mode**, and select **Load unpacked**. Choose the folder that contains `manifest.json`.
+4. Pin Quiet Focus from Brave’s Extensions menu for toolbar access.
+
+## Use Quiet Focus
+
+- Open the toolbar popup on a site to block it, set a wait before opening it, or set a daily allowance.
+- Use **Settings → Visibility** to hide sections such as YouTube Shorts, comments, and end-of-video recommendations.
+- Use **Settings → Site rules** for schedules and page-specific exceptions.
+
+Quiet Focus stores settings and activity in the Brave profile. Visibility rules work locally. An optional HTTPS source can provide updated selectors.
+
+## Update an existing installation
+
+Download the latest release and copy its files into the same folder you loaded in Brave. Click **Reload** on the existing Quiet Focus card at `brave://extensions` and refresh affected tabs. Brave keeps your saved settings when you update that installation in place.
+
+Changes to `visibility-rules.json` apply to open tabs after Quiet Focus’s next local rules check, which runs about every five minutes while page-hiding is enabled.
