@@ -4,7 +4,7 @@ Quiet Focus is a local browser extension for hiding distracting page sections, p
 
 ## Install
 
-1. Sign in to GitHub and download the ZIP from **Releases**. You can also use **Code → Download ZIP** to get the latest repository snapshot.
+1. Download the ZIP from **Releases**. You can also use **Code → Download ZIP** to get the latest repository snapshot.
 2. Extract the ZIP somewhere you plan to keep it. Open the extracted folder and check that it contains `manifest.json`.
 3. In Brave, open `brave://extensions`, turn on **Developer mode**, and select **Load unpacked**. Choose the folder that contains `manifest.json`.
 4. Pin Quiet Focus from Brave’s Extensions menu for toolbar access.
