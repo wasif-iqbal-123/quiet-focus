@@ -22,3 +22,7 @@ Quiet Focus stores settings and activity in the Brave profile. Visibility rules 
 Download the latest release and copy its files into the same folder you loaded in Brave. Click **Reload** on the existing Quiet Focus card at `brave://extensions` and refresh affected tabs. Brave keeps your saved settings when you update that installation in place.
 
 Changes to `visibility-rules.json` apply to open tabs after Quiet Focus’s next local rules check, which runs about every five minutes while page-hiding is enabled.
+
+## AI Contributors
+
+This project was developed with assistance from [ChatGPT](https://chatgpt.com/).
