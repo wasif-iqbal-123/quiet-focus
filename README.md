@@ -25,4 +25,4 @@ Changes to `visibility-rules.json` apply to open tabs after Quiet Focus’s next
 
 ## AI Contributors
 
-This project was developed with assistance from [ChatGPT](https://chatgpt.com/).
+This project was developed with assistance from [ChatGPT](https://chatgpt.com/) and [Codex](https://github.com/codex).
