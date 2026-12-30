@@ -336,7 +336,8 @@ function scheduleFallbackMuteCheck(tabId) {
       const tab = await chrome.tabs.get(tabId).catch(() => null);
       if (!tab || !tab.audible) return;
       const win = await chrome.windows.get(tab.windowId).catch(() => null);
-      const backgrounded = !tab.active || !win || win.state === "minimized";
+      const backgrounded =
+        !tab.active || !win || !win.focused || win.state === "minimized";
       if (backgrounded && !tab.mutedInfo?.muted) {
         await chrome.tabs.update(tabId, { muted: true }).catch(() => {});
         state.run.autoMuted[tabId] = true;
@@ -346,12 +347,19 @@ function scheduleFallbackMuteCheck(tabId) {
   pendingMuteChecks.set(tabId, handle);
 }
 
-async function enforceMediaFocus({ targetTabId = null } = {}) {
+async function enforceMediaFocus({
+  targetTabId = null,
+  focusedWindowId,
+} = {}) {
   const enabled = !!state.cfg.pauseBackgroundMedia;
   const windows = await chrome.windows
     .getAll({ populate: true })
     .catch(() => []);
   for (const win of windows) {
+    const isFocused =
+      focusedWindowId !== undefined
+        ? win.id === focusedWindowId
+        : !!win.focused;
     const minimized = win.state === "minimized";
     for (const tab of win.tabs || []) {
       if (!tab.id || !webURL(tab.url)) continue;
@@ -362,7 +370,7 @@ async function enforceMediaFocus({ targetTabId = null } = {}) {
         !state.run.autoMuted[tab.id]
       )
         continue;
-      const backgrounded = minimized || !tab.active;
+      const backgrounded = minimized || !isFocused || !tab.active;
       if (!enabled) {
         clearTimeout(pendingMuteChecks.get(tab.id));
         pendingMuteChecks.delete(tab.id);
@@ -605,6 +613,15 @@ async function dispatch(m, sender) {
         await reconcile({ tabId: senderTabId });
       }
     }
+    let tabBackgrounded = false;
+    if (senderTabId != null) {
+      const tab = await chrome.tabs.get(senderTabId).catch(() => null);
+      const win = tab
+        ? await chrome.windows.get(tab.windowId).catch(() => null)
+        : null;
+      tabBackgrounded =
+        !tab || !tab.active || !win || !win.focused || win.state === "minimized";
+    }
     return {
       visuals: visuals(sender.url),
       timer:
@@ -612,6 +629,24 @@ async function dispatch(m, sender) {
           ? timerState(sender.url, senderTabId, Date.now())
           : null,
       mediaFocus: !!state.cfg.pauseBackgroundMedia,
+      backgrounded: tabBackgrounded,
+    };
+  }
+
+  if (m.type === "mediaFocusCheck" && webURL(sender.url)) {
+    let tabBackgrounded = false;
+    if (state.cfg.pauseBackgroundMedia && senderTabId != null) {
+      const tab = await chrome.tabs.get(senderTabId).catch(() => null);
+      const win = tab
+        ? await chrome.windows.get(tab.windowId).catch(() => null)
+        : null;
+      tabBackgrounded =
+        !tab || !tab.active || !win || !win.focused || win.state === "minimized";
+      await enforceMediaFocus({ targetTabId: senderTabId });
+    }
+    return {
+      mediaFocus: !!state.cfg.pauseBackgroundMedia,
+      backgrounded: tabBackgrounded,
     };
   }
 
@@ -932,10 +967,11 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   });
 });
 
-function handleFocusOrWindowChange() {
+function handleFocusOrWindowChange(focusedWindowId) {
   queue(async () => {
     await checkActiveGates();
-    if (state.cfg.pauseBackgroundMedia) await enforceMediaFocus();
+    if (state.cfg.pauseBackgroundMedia)
+      await enforceMediaFocus({ focusedWindowId });
     if (
       state.cfg.policies.length ||
       state.cfg.fullBlocks.length ||
@@ -946,9 +982,11 @@ function handleFocusOrWindowChange() {
   });
 }
 
-chrome.tabs.onActivated.addListener(handleFocusOrWindowChange);
-chrome.windows.onFocusChanged.addListener(handleFocusOrWindowChange);
-chrome.windows.onBoundsChanged?.addListener(handleFocusOrWindowChange);
+chrome.tabs.onActivated.addListener(() => handleFocusOrWindowChange());
+chrome.windows.onFocusChanged.addListener((windowId) =>
+  handleFocusOrWindowChange(windowId),
+);
+chrome.windows.onBoundsChanged?.addListener(() => handleFocusOrWindowChange());
 chrome.idle.onStateChanged.addListener(() => {
   queue(async () => {
     if (

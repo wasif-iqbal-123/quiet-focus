@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quiet Focus",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Local controls for distracting feeds, site visits, and browsing time.",
   "permissions": [
     "storage",

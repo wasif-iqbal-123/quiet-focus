@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 3,
+  "version": 4,
   "sites": {
     "youtube": {
       "home": [
@@ -182,20 +182,62 @@
     },
     "linkedin": {
       "feed": [
+        "[data-testid='mainFeed']",
+        "[componentkey*='mainFeed']",
+        "[componentkey*='MainFeed']",
+        "[componentkey*='FeedUpdate']",
+        "section:has([componentkey*='mainFeed'])",
+        "section:has([data-testid='mainFeed'])",
+        "[data-view-name='feed-container']",
+        "[data-view-name='feed-full-update']",
+        "[data-view-name='feed-suggested-update']",
+        "[data-view-name='feed-update']",
+        "main[aria-label^='Main Feed']",
+        "[role='feed']",
         ".scaffold-finite-scroll",
         ".feed-shared-update-v2",
-        "[data-urn^='urn:li:activity']"
+        "[data-urn^='urn:li:activity']",
+        "[data-finite-scroll-hotkey-item]",
+        ".occludable-update"
       ],
       "news": [
         ".news-module",
         ".feed-news-module",
-        "[aria-label='LinkedIn News']"
+        "#feed-news-module",
+        "[aria-label='LinkedIn News']",
+        "[aria-label^='LinkedIn News']",
+        "[aria-label='Trending Now']",
+        "[aria-label^='Trending Now']",
+        "[data-view-name*='news-module']",
+        "[data-view-name*='storyline']",
+        "[componentkey*='news-module']",
+        "[componentkey*='NewsModule']",
+        "[componentkey*='news_module']",
+        "[componentkey*='LinkedInNews']",
+        "[componentkey*='TrendingNow']",
+        "[componentkey*='storylines']",
+        "[componentkey*='Storylines']",
+        "aside:has(a[href*='/news/story/'])",
+        "section:has(a[href*='/news/story/'])",
+        "[role='complementary']:has(a[href*='/news/story/'])",
+        "[role='region']:has(a[href*='/news/story/'])",
+        "aside section:has(a[href*='/news/'])"
       ],
-      "chat": [".msg-overlay-container", "#msg-overlay"],
+      "chat": [
+        ".msg-overlay-container",
+        "#msg-overlay",
+        ".msg-overlay-list-bubble",
+        "[data-testid='messaging-overlay']",
+        "[data-view-name*='msg-overlay']"
+      ],
       "likes": [
         ".social-details-social-counts",
         ".social-actions-bar",
-        ".comments-comments-list"
+        ".comments-comments-list",
+        ".feed-shared-social-action-bar",
+        "[data-view-name='feed-reaction-count']",
+        "[data-view-name='feed-comment-count']",
+        "[data-view-name*='social-action']"
       ]
     },
     "reddit": {

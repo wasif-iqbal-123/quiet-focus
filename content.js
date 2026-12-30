@@ -111,7 +111,7 @@
       (scope === "home" && path === "/") ||
       (scope === "watch" && /^\/(watch$|live(\/|$)|embed\/)/.test(path)) ||
       (scope === "shortsShelves" && !/^\/(shorts|embed)(\/|$)/.test(path)) ||
-      (scope === "feed" && /^\/feed\/?$/.test(path)) ||
+      (scope === "feed" && /^\/(feed(\/following)?\/?)?$/.test(path)) ||
       (scope === "timeline" && /^\/(home\/?)?$/.test(path)) ||
       (scope === "redditFeed" && /^\/(r\/(all|popular)\/?)?$/.test(path))
     );
@@ -146,24 +146,32 @@
     });
   }
 
-  const headingSelector = "h2, h3, h4, [role='heading']";
+  const headingSelector = "h1, h2, h3, h4, [role='heading']";
+  const labelSelector = "h1, h2, h3, h4, [role='heading'], p, span";
   const regionSelector =
-    "section, [role='region'], aside, [role='complementary'], [data-section], [data-pagelet^='FeedUnit']";
+    "section, [role='region'], aside, [role='complementary'], [data-section], [data-pagelet^='FeedUnit'], .artdeco-card";
   const repaired = "data-quiet-focus-repaired";
   const ignored =
-    "article, [role='article'], nav, ytd-video-renderer, ytd-comment-thread-renderer, shreddit-post";
+    "article, [role='article'], nav, [role='navigation'], ytd-video-renderer, ytd-comment-thread-renderer, shreddit-post";
+  const unsafeRegion =
+    "body, html, main, [role='main'], [role='feed'], header, nav, [role='navigation']";
+  const unsafeDescendant =
+    "main, [role='main'], [role='feed'], [data-testid='mainFeed'], header, nav, [role='navigation'], #movie_player, video.html5-main-video";
   const regions = new Map();
   let headingRules = new Set(),
     lastRepairKey = "",
     repairObserver,
-    frame;
+    frame,
+    rescanTimers = [];
   const pending = new Set();
 
-  function matchesHeading(heading) {
-    if (!heading.matches(headingSelector) || heading.closest(ignored))
-      return false;
-    const label = heading.textContent.trim();
-    if (label.length > 64) return false;
+  function matchesHeading(el) {
+    if (!(el instanceof Element) || !el.matches(labelSelector)) return false;
+    const isRealHeading = el.matches(headingSelector);
+    if (!isRealHeading && el.childElementCount > 0) return false;
+    if (el.closest(ignored)) return false;
+    const label = el.textContent.trim();
+    if (!label || label.length > (isRealHeading ? 64 : 40)) return false;
     return headingRules.has(
       label
         .replace(/^[\d,.\s]+\s+/, "")
@@ -173,28 +181,48 @@
     );
   }
 
+  function isSafeRegion(region) {
+    return (
+      !!region &&
+      !region.closest(ignored) &&
+      !region.matches(unsafeRegion) &&
+      !region.querySelector(unsafeDescendant) &&
+      region.querySelectorAll("[role='article']").length <= 1
+    );
+  }
+
   function findRepairContainer(heading) {
     let region = heading.parentElement?.closest(regionSelector);
-    if (!region) {
-      // Handle feed cards that are direct children of [role='feed'] (e.g. Facebook Reels shelves).
-      const feed = heading.closest("[role='feed']");
-      if (feed) {
-        let cur = heading.parentElement;
-        while (cur && cur.parentElement !== feed) cur = cur.parentElement;
-        if (cur && cur.parentElement === feed) region = cur;
+    if (region && isSafeRegion(region)) return region;
+
+    // Handle feed cards that are direct children of [role='feed'] (e.g. Facebook Reels shelves).
+    const feed = heading.closest("[role='feed']");
+    if (feed) {
+      let cur = heading.parentElement;
+      while (cur && cur.parentElement !== feed) cur = cur.parentElement;
+      if (cur && cur.parentElement === feed && isSafeRegion(cur)) return cur;
+    }
+
+    // Handle SDUI / obfuscated card containers (e.g. LinkedIn News / Trending Now).
+    let best = null;
+    let cur = heading.parentElement;
+    for (let depth = 0; cur && depth < 8; depth++, cur = cur.parentElement) {
+      if (cur.matches(unsafeRegion) || cur.querySelector(unsafeDescendant))
+        break;
+      if (!isSafeRegion(cur)) continue;
+      const isCard =
+        cur.matches("[componentkey], [data-view-name], .artdeco-card") ||
+        !!cur.parentElement?.matches(
+          "aside, [role='complementary'], .scaffold-layout__aside",
+        );
+      if (isCard) {
+        best = cur;
+        if (cur.querySelector("a[href], ul, ol")) return cur;
+      } else if (!best && cur.querySelector("a[href], ul, ol")) {
+        best = cur;
       }
     }
-    if (
-      !region ||
-      region.closest(ignored) ||
-      region.matches("main, [role='main'], [role='feed']") ||
-      region.querySelector(
-        "main, [role='main'], [role='feed'], #movie_player, video.html5-main-video",
-      ) ||
-      region.querySelectorAll("[role='article']").length > 1
-    )
-      return null;
-    return region;
+    return best;
   }
 
   function repairHeading(heading) {
@@ -206,9 +234,9 @@
   }
 
   function scanHeadings(node) {
-    if (node instanceof Element && node.matches(headingSelector))
+    if (node instanceof Element && node.matches(labelSelector))
       repairHeading(node);
-    for (const heading of node.querySelectorAll(headingSelector))
+    for (const heading of node.querySelectorAll(labelSelector))
       repairHeading(heading);
   }
 
@@ -228,11 +256,17 @@
     pending.clear();
   }
 
+  function clearRescanTimers() {
+    for (const id of rescanTimers) clearTimeout(id);
+    rescanTimers = [];
+  }
+
   function configureRepair(headings) {
     const key = JSON.stringify([location.pathname, headings]);
     if (lastRepairKey === key) return;
     lastRepairKey = key;
     repairObserver?.disconnect();
+    clearRescanTimers();
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
     pending.clear();
@@ -242,16 +276,25 @@
     headingRules = new Set(headings);
     if (!headingRules.size) return;
     scanHeadings(document);
+    // Catch late SPA hydration chunks without polling continuously.
+    rescanTimers = [
+      setTimeout(() => {
+        if (!destroyed && headingRules.size) scanHeadings(document);
+      }, 700),
+      setTimeout(() => {
+        if (!destroyed && headingRules.size) scanHeadings(document);
+      }, 2000),
+    ];
     repairObserver = new MutationObserver((changes) => {
       for (const change of changes) {
         const target =
           change.target instanceof Element
             ? change.target
             : change.target.parentElement;
-        const heading = target?.closest(headingSelector);
+        const heading = target?.closest(labelSelector);
         if (heading) pending.add(heading);
         for (const node of change.addedNodes) {
-          if (pending.size >= 48) break;
+          if (pending.size >= 256) break;
           if (node instanceof Element) pending.add(node);
         }
       }
@@ -554,6 +597,9 @@
   }
 
   function applyTimerSync(payload) {
+    if (typeof payload.backgrounded === "boolean") {
+      remoteBackgrounded = payload.backgrounded;
+    }
     if (typeof payload.mediaFocus === "boolean") {
       mediaFocusEnabled = payload.mediaFocus;
       notifyMainWorld(false);
@@ -572,6 +618,7 @@
     clearInterval(heartbeatInterval);
     clearTimeout(autoplayTimer);
     clearTimeout(mediaRecheckTimer);
+    clearRescanTimers();
     autoplayObserver?.disconnect();
     repairObserver?.disconnect();
     removeBadge();
@@ -652,7 +699,17 @@
   });
 
   window.addEventListener("focus", () => {
-    if (!destroyed && isTop && timerData?.site) {
+    if (destroyed) return;
+    if (document.visibilityState === "visible") {
+      remoteBackgrounded = false;
+      notifyMainWorld(false);
+    }
+    if (isTop && mediaFocusEnabled) {
+      void sendSafe({ type: "mediaFocusCheck", hasFocus: true }).then((r) => {
+        if (r?.ok && r.value) applyTimerSync(r.value);
+      });
+    }
+    if (isTop && timerData?.site) {
       void sendSafe({
         type: "visibility",
         visible: document.visibilityState === "visible",
@@ -664,7 +721,18 @@
     }
   });
   window.addEventListener("blur", () => {
-    if (!destroyed && isTop && timerData?.site) {
+    if (destroyed) return;
+    if (isTop && mediaFocusEnabled) {
+      setTimeout(() => {
+        if (destroyed || !mediaFocusEnabled || document.hasFocus()) return;
+        void sendSafe({ type: "mediaFocusCheck", hasFocus: false }).then(
+          (r) => {
+            if (r?.ok && r.value) applyTimerSync(r.value);
+          },
+        );
+      }, 100);
+    }
+    if (isTop && timerData?.site) {
       void sendSafe({
         type: "visibility",
         visible: document.visibilityState === "visible",
