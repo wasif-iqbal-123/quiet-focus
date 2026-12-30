@@ -1,18 +1,34 @@
 {
   "manifest_version": 3,
   "name": "Quiet Focus",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Local controls for distracting feeds, site visits, and browsing time.",
   "permissions": [
     "storage",
     "alarms",
     "idle",
+    "tabs",
     "activeTab",
     "webNavigation",
     "scripting",
     "declarativeNetRequestWithHostAccess"
   ],
-  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["media-guard.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"

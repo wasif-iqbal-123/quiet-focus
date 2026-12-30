@@ -1,8 +1,17 @@
-import { $, ask, listen, message, request, describeRule } from "./ui.js";
+import {
+  $,
+  ask,
+  listen,
+  message,
+  request,
+  countdown,
+  describeRule,
+} from "./ui.js";
 import { siteFor } from "./catalog.js";
 import {
   active,
   blockSpec,
+  dayKey,
   fullBlockFor,
   hostOrigins,
   matches,
@@ -11,20 +20,44 @@ import {
   webURL,
 } from "./core.js";
 
-let current, target, site, view;
+let current, target, site, view, activeTabId, clockTimer;
+
+function remainingSummary(rule) {
+  if (!rule || rule.mode !== "manage") return "";
+  const day = view.usage?.[dayKey(Date.now())];
+  const siteRem = rule.minutes
+    ? Math.max(0, rule.minutes * 60000 - (day?.sites?.[rule.target] || 0))
+    : null;
+  const sharedRem =
+    rule.shared && view.cfg.shared
+      ? Math.max(0, view.cfg.shared * 60000 - (day?.shared || 0))
+      : null;
+  const lowest = Math.min(siteRem ?? Infinity, sharedRem ?? Infinity);
+  if (!Number.isFinite(lowest)) return "";
+  return countdown(lowest) + " left today";
+}
+
 function render() {
+  clearTimeout(clockTimer);
   const { cfg, locked } = view;
-  const strict = cfg.strict?.until > Date.now();
+  const now = Date.now();
+  const strict = cfg.strict?.until > now;
   $("quick").hidden = !current;
   $("current").textContent = target || "This tab";
   $("summary").textContent = "Open a website to set a rule for it.";
-  if (strict)
+  if (strict) {
+    const rem = cfg.strict.until - now;
     $("summary").textContent =
-      "Focus session ends at " +
-      new Date(cfg.strict.until).toLocaleTimeString();
-  else if (locked)
+      "Focus session: " +
+      countdown(rem) +
+      " left (ends at " +
+      new Date(cfg.strict.until).toLocaleTimeString() +
+      ")";
+    clockTimer = setTimeout(render, 1000);
+  } else if (locked) {
     $("summary").textContent =
       "Unlock Quiet Focus in Settings to make changes.";
+  }
   if (!current) return;
 
   const direct = blockSpec(site ? { site } : { target });
@@ -33,12 +66,18 @@ function render() {
     (record) => blockSpec(record).key === direct.key,
   );
   const rule = ordered(cfg.policies).find(
-    (p) => active(p, Date.now()) && matches(p, current),
+    (p) => active(p, now) && matches(p, current),
   );
-  if (!strict && !locked)
-    $("summary").textContent = matching
-      ? "Fully blocked."
-      : describeRule(rule) || "No site rule is active.";
+  if (!strict && !locked) {
+    if (matching) {
+      $("summary").textContent = "Fully blocked.";
+    } else {
+      const desc = describeRule(rule);
+      const rem = remainingSummary(rule);
+      $("summary").textContent =
+        [desc, rem].filter(Boolean).join(" · ") || "No site rule is active.";
+    }
+  }
   $("quickblock").textContent = own
     ? "Unblock " + direct.label
     : matching
@@ -54,6 +93,7 @@ function render() {
 
 async function load() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  activeTabId = tab?.id ?? null;
   const gate = chrome.runtime.getURL("pause.html") + "#";
   current = webURL(
     tab?.url?.startsWith(gate) ? tab.url.slice(gate.length) : tab?.url,
@@ -106,7 +146,12 @@ function quickForm(form, input, field, confirmed) {
     "submit",
     async () => {
       await request(hostOrigins(new URL("https://" + target).hostname));
-      view = await ask("quickRule", { target, field, amount: $(input).value });
+      view = await ask("quickRule", {
+        target,
+        field,
+        amount: $(input).value,
+        tabId: activeTabId,
+      });
       render();
       message("status", confirmed);
     },

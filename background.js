@@ -26,6 +26,8 @@ import {
   targetOfGate,
   registerSites,
   visuals,
+  timerState,
+  setBoundaryHandler,
 } from "./engine.js";
 
 let tail = Promise.resolve();
@@ -41,9 +43,18 @@ function queue(fn) {
   tail = job.catch((e) => console.warn("Quiet Focus:", e.message));
   return job;
 }
+
+setBoundaryHandler(() => {
+  void queue(() => reconcile({ all: true, notify: false })).catch(() => {});
+});
+try {
+  chrome.idle.setDetectionInterval?.(300);
+} catch {}
+
 const settings = chrome.runtime.getURL("settings.html"),
   popup = chrome.runtime.getURL("popup.html");
 const phrase = "I choose to change my focus settings";
+
 function locked() {
   return (
     (state.cfg.password || state.cfg.challenge) &&
@@ -81,7 +92,7 @@ async function digest(password, salt) {
 async function permit(origins) {
   if (!(await chrome.permissions.contains({ origins })))
     throw Error(
-      "Site access is required. Enable this control again to grant access.",
+      "Site access is required. Enable site access for Quiet Focus in Brave extensions settings.",
     );
 }
 async function stateView() {
@@ -108,6 +119,52 @@ function countVisit(target, field) {
     });
   visits[target][field]++;
 }
+
+// --- Strict entry pause helpers ---
+async function isGateTabFocused(tabId) {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (!tab || !tab.active) return false;
+  const win = await chrome.windows.get(tab.windowId).catch(() => null);
+  if (!win || !win.focused || win.state === "minimized") return false;
+  return true;
+}
+
+function interruptGate(tabId, now = Date.now()) {
+  const g = state.run.gates[tabId];
+  if (!g || g.completed) return false;
+  if (g.startedAt != null && now < g.ready) {
+    if (now - g.startedAt >= 250) g.wasReset = true;
+    g.startedAt = null;
+    g.ready = null;
+    return true;
+  }
+  if (g.startedAt != null && now >= g.ready) {
+    g.completed = true;
+    g.wasReset = false;
+    return false;
+  }
+  return false;
+}
+
+async function checkActiveGates() {
+  const now = Date.now();
+  const ids = Object.keys(state.run.gates);
+  if (!ids.length) return;
+  for (const key of ids) {
+    const tabId = Number(key);
+    const g = state.run.gates[tabId];
+    if (!g) continue;
+    const tabFocused = await isGateTabFocused(tabId);
+    if (!tabFocused) {
+      if (interruptGate(tabId, now)) {
+        chrome.tabs.sendMessage(tabId, { type: "gateSync" }).catch(() => {});
+      }
+    } else if (!g.completed && g.startedAt == null) {
+      chrome.tabs.sendMessage(tabId, { type: "gateSync" }).catch(() => {});
+    }
+  }
+}
+
 async function gate(m, sender) {
   const id = sender.tab?.id,
     u = targetOfGate(sender.url);
@@ -115,7 +172,16 @@ async function gate(m, sender) {
   const d = decision(u, id),
     now = Date.now(),
     host = u.host;
-  if (d.kind === "block") return { kind: "block", reason: d.reason, host };
+  if (d.kind === "block")
+    return {
+      kind: "block",
+      reason: d.reason,
+      host,
+      focusUntil:
+        state.cfg.strict && state.cfg.strict.until > now
+          ? state.cfg.strict.until
+          : null,
+    };
   if (d.kind === "redirect") return { kind: "go", url: d.url };
   if (d.kind === "go") {
     await reconcile();
@@ -147,14 +213,83 @@ async function gate(m, sender) {
       target: p.target,
       pause: p.pause,
       exercise: p.exercise,
-      ready: now + p.pause * 1000,
+      startedAt: null,
+      ready: null,
+      completed: false,
+      wasReset: false,
       words: Array.from(random, (b) => words[b % words.length]).join(" "),
     };
   }
+
+  const pageVisible = m.visible !== false;
+  const tabFocused = pageVisible && (await isGateTabFocused(id));
+
+  if (m.type === "gateInterrupt") {
+    interruptGate(id, now);
+    return {
+      kind: "pause",
+      host,
+      pause: g.pause,
+      ready: g.ready,
+      completed: g.completed,
+      wasReset: g.wasReset,
+      exercise: g.exercise,
+      words: g.words,
+    };
+  }
+
+  if (m.type === "gateCheck") {
+    if (!tabFocused) interruptGate(id, now);
+    else if (!g.completed && g.startedAt == null) {
+      g.startedAt = now;
+      g.ready = now + p.pause * 1000;
+    }
+    return {
+      kind: "pause",
+      host,
+      pause: g.pause,
+      ready: g.ready,
+      completed: g.completed,
+      wasReset: g.wasReset,
+      exercise: g.exercise,
+      words: g.words,
+    };
+  }
+
+  if (m.type === "gateComplete") {
+    if (tabFocused && g.startedAt != null && now >= g.ready) {
+      g.completed = true;
+      g.wasReset = false;
+    } else if (!tabFocused) {
+      interruptGate(id, now);
+    }
+    return {
+      kind: "pause",
+      host,
+      pause: g.pause,
+      ready: g.ready,
+      completed: g.completed,
+      wasReset: g.wasReset,
+      exercise: g.exercise,
+      words: g.words,
+    };
+  }
+
   if (m.type === "continue") {
-    if (now < g.ready) throw Error("Wait for the pause to finish.");
-    if (p.exercise === "type" && m.words !== g.words)
-      throw Error("Type the three words exactly.");
+    if (!g.completed) {
+      if (!tabFocused) {
+        interruptGate(id, now);
+        throw Error("Stay on this tab until the wait finishes.");
+      }
+      if (g.startedAt == null || now < g.ready)
+        throw Error("Wait for the pause to finish.");
+      g.completed = true;
+      g.wasReset = false;
+    }
+    if (p.exercise === "type" && String(m.words || "").trim() !== g.words)
+      throw Error(
+        "Those words don't match yet. Check your typing and try again.",
+      );
     countVisit(p.target, "continued");
     grant(id, p, now);
     // Preserve the grant while the interstitial is navigating back to the site.
@@ -162,14 +297,119 @@ async function gate(m, sender) {
     await reconcile();
     return { kind: "go", url: u.href };
   }
+
+  // m.type === "gate"
+  if (!g.completed) {
+    if (tabFocused) {
+      if (g.startedAt == null) {
+        g.startedAt = now;
+        g.ready = now + p.pause * 1000;
+      } else if (now >= g.ready) {
+        g.completed = true;
+        g.wasReset = false;
+      }
+    } else {
+      interruptGate(id, now);
+    }
+  }
   return {
     kind: "pause",
     host,
+    pause: g.pause,
     ready: g.ready,
+    completed: g.completed,
+    wasReset: g.wasReset,
     exercise: g.exercise,
     words: g.words,
   };
 }
+
+// --- Media focus (pause background/minimized video & audio) ---
+const pendingMuteChecks = new Map();
+
+function scheduleFallbackMuteCheck(tabId) {
+  clearTimeout(pendingMuteChecks.get(tabId));
+  const handle = setTimeout(() => {
+    pendingMuteChecks.delete(tabId);
+    void queue(async () => {
+      if (!state.cfg.pauseBackgroundMedia) return;
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (!tab || !tab.audible) return;
+      const win = await chrome.windows.get(tab.windowId).catch(() => null);
+      const backgrounded = !tab.active || !win || win.state === "minimized";
+      if (backgrounded && !tab.mutedInfo?.muted) {
+        await chrome.tabs.update(tabId, { muted: true }).catch(() => {});
+        state.run.autoMuted[tabId] = true;
+      }
+    }).catch(() => {});
+  }, 450);
+  pendingMuteChecks.set(tabId, handle);
+}
+
+async function enforceMediaFocus({ targetTabId = null } = {}) {
+  const enabled = !!state.cfg.pauseBackgroundMedia;
+  const windows = await chrome.windows
+    .getAll({ populate: true })
+    .catch(() => []);
+  for (const win of windows) {
+    const minimized = win.state === "minimized";
+    for (const tab of win.tabs || []) {
+      if (!tab.id || !webURL(tab.url)) continue;
+      if (
+        targetTabId != null &&
+        tab.id !== targetTabId &&
+        !tab.audible &&
+        !state.run.autoMuted[tab.id]
+      )
+        continue;
+      const backgrounded = minimized || !tab.active;
+      if (!enabled) {
+        clearTimeout(pendingMuteChecks.get(tab.id));
+        pendingMuteChecks.delete(tab.id);
+        if (state.run.autoMuted[tab.id]) {
+          delete state.run.autoMuted[tab.id];
+          await chrome.tabs.update(tab.id, { muted: false }).catch(() => {});
+        }
+        chrome.tabs
+          .sendMessage(tab.id, {
+            type: "mediaState",
+            enabled: false,
+            backgrounded: false,
+            pauseNow: false,
+          })
+          .catch(() => {});
+        continue;
+      }
+      if (backgrounded) {
+        chrome.tabs
+          .sendMessage(tab.id, {
+            type: "mediaState",
+            enabled: true,
+            backgrounded: true,
+            pauseNow: true,
+          })
+          .catch(() => {});
+        if (tab.audible) scheduleFallbackMuteCheck(tab.id);
+      } else {
+        clearTimeout(pendingMuteChecks.get(tab.id));
+        pendingMuteChecks.delete(tab.id);
+        if (state.run.autoMuted[tab.id]) {
+          delete state.run.autoMuted[tab.id];
+          await chrome.tabs.update(tab.id, { muted: false }).catch(() => {});
+        }
+        chrome.tabs
+          .sendMessage(tab.id, {
+            type: "mediaState",
+            enabled: true,
+            backgrounded: false,
+            pauseNow: false,
+          })
+          .catch(() => {});
+      }
+    }
+  }
+}
+
 async function downloadPack(url) {
   await permit([new URL(url).origin + "/*"]);
   const res = await fetch(url, {
@@ -222,7 +462,6 @@ async function checkFeed(sender) {
   }
 }
 async function finishFeedCheck(url) {
-  // Only apply results inside the state queue. The network request can run while sites are being checked.
   const result = await downloadPack(url).then(
     (pack) => ({ pack }),
     (error) => ({ error }),
@@ -326,16 +565,106 @@ async function savePolicy(p, original) {
 function isSettingsPage(sender) {
   return [settings, popup].includes(sender.url?.split(/[?#]/)[0]);
 }
+
 async function dispatch(m, sender) {
   const page = sender.url?.split(/[?#]/)[0];
+  const senderTabId = sender.tab?.id ?? null;
+
   if (m.type === "visuals" && webURL(sender.url)) {
     if (!state.bundle && Date.now() - bundleReadAt >= 60000) await readBundle();
     return visuals(sender.url);
   }
-  if (page === gateURL && ["gate", "continue"].includes(m.type)) {
+
+  if (m.type === "pageState" && webURL(sender.url)) {
+    if (!state.bundle && Date.now() - bundleReadAt >= 60000) await readBundle();
+    const now = Date.now();
+    if (senderTabId != null && sender.frameId === 0) {
+      if (m.visible) {
+        state.run.lastVisibleTabId = senderTabId;
+        state.run.lastVisibleAt = now;
+      }
+      if (m.focused) {
+        state.run.lastFocusedTabId = senderTabId;
+        state.run.lastFocusedAt = now;
+      } else if (
+        m.focused === false &&
+        state.run.lastFocusedTabId === senderTabId
+      ) {
+        state.run.lastFocusedTabId = null;
+        state.run.lastFocusedAt = 0;
+      }
+      if (m.playingMedia) state.run.playingTabs[senderTabId] = now;
+      else delete state.run.playingTabs[senderTabId];
+      // Ensure active timers are started/reconciled when a managed tab becomes visible.
+      const u = webURL(sender.url);
+      if (
+        m.visible &&
+        (state.cfg.strict ||
+          (u && (selected(u, now) || fullBlockFor(state.cfg, u))))
+      ) {
+        await reconcile({ tabId: senderTabId });
+      }
+    }
+    return {
+      visuals: visuals(sender.url),
+      timer:
+        sender.frameId === 0
+          ? timerState(sender.url, senderTabId, Date.now())
+          : null,
+      mediaFocus: !!state.cfg.pauseBackgroundMedia,
+    };
+  }
+
+  if (
+    ["heartbeat", "timerCheck", "visibility"].includes(m.type) &&
+    webURL(sender.url)
+  ) {
+    const now = Date.now();
+    if (senderTabId != null) {
+      if (m.visible === true) {
+        state.run.lastVisibleTabId = senderTabId;
+        state.run.lastVisibleAt = now;
+      } else if (
+        m.visible === false &&
+        state.run.lastVisibleTabId === senderTabId
+      ) {
+        state.run.lastVisibleTabId = null;
+        state.run.lastVisibleAt = 0;
+      }
+      if (m.focused === true) {
+        state.run.lastFocusedTabId = senderTabId;
+        state.run.lastFocusedAt = now;
+      } else if (
+        m.focused === false &&
+        state.run.lastFocusedTabId === senderTabId
+      ) {
+        state.run.lastFocusedTabId = null;
+        state.run.lastFocusedAt = 0;
+      }
+      if (m.playingMedia) state.run.playingTabs[senderTabId] = now;
+      else if (m.type === "heartbeat") delete state.run.playingTabs[senderTabId];
+    }
+    await reconcile({
+      all: m.type === "timerCheck",
+      notify: false,
+      tabId: senderTabId,
+    });
+    return {
+      timer: timerState(sender.url, senderTabId, Date.now()),
+      mediaFocus: !!state.cfg.pauseBackgroundMedia,
+    };
+  }
+
+  if (
+    page === gateURL &&
+    ["gate", "continue", "gateInterrupt", "gateCheck", "gateComplete"].includes(
+      m.type,
+    )
+  ) {
     tick();
     return gate(m, sender);
   }
+
   if (!isSettingsPage(sender)) throw Error("Unavailable from this page.");
   tick();
   const c = state.cfg;
@@ -355,8 +684,10 @@ async function dispatch(m, sender) {
     return pack;
   }
   if (m.type === "unlock") {
-    if (c.challenge && m.phrase !== phrase)
-      throw Error("Copy the challenge phrase exactly.");
+    if (c.challenge && String(m.phrase || "").trim() !== phrase)
+      throw Error(
+        "That doesn't match yet — check your typing and fix any mistake to unlock.",
+      );
     if (
       c.password &&
       JSON.stringify(await digest(m.password, c.password.salt)) !==
@@ -408,6 +739,11 @@ async function dispatch(m, sender) {
       await savePolicy(policy(m.rule), m.original);
       break;
     case "quickRule": {
+      if (m.tabId != null) {
+        state.run.lastVisibleTabId = m.tabId;
+        state.run.lastVisibleAt = Date.now();
+        state.run.popupGraceUntil = Date.now() + 8000;
+      }
       const block = blockSpec({ target: m.target });
       const previous = c.policies.find((p) => p.target === block.label);
       const rule = quickPolicy(block.label, m.field, m.amount, previous);
@@ -434,6 +770,10 @@ async function dispatch(m, sender) {
       };
       break;
     }
+    case "mediaFocus":
+      c.pauseBackgroundMedia = !!m.enabled;
+      await enforceMediaFocus();
+      break;
     case "protection": {
       if (m.password && m.password.length < 6)
         throw Error("Use at least six characters for a password.");
@@ -474,6 +814,7 @@ async function dispatch(m, sender) {
   await reconcile({ all: true });
   return stateView();
 }
+
 chrome.runtime.onMessage.addListener((m, s, send) => {
   const job = m.type === "check" ? checkFeed(s) : queue(() => dispatch(m, s));
   job.then(
@@ -482,50 +823,30 @@ chrome.runtime.onMessage.addListener((m, s, send) => {
   );
   return true;
 });
-function start() {
+
+function start(injectExisting = false) {
   queue(async () => {
+    try {
+      chrome.idle.setDetectionInterval?.(300);
+    } catch {}
     await readBundle();
-    await registerSites();
+    await registerSites({ injectExisting });
     await configureAlarms();
     await reconcile({ all: true });
+    await enforceMediaFocus();
   });
 }
-chrome.runtime.onInstalled.addListener(start);
-chrome.runtime.onStartup.addListener(start);
+chrome.runtime.onInstalled.addListener(() => start(true));
+chrome.runtime.onStartup.addListener(() => start(false));
+
+// Preserve user configuration if permissions change; simply refresh active enforcement.
 chrome.permissions.onRemoved.addListener(() =>
   queue(async () => {
-    for (const key of Object.keys(state.cfg.visual))
-      if (!(await chrome.permissions.contains({ origins: originsFor(key) })))
-        delete state.cfg.visual[key];
-    const keep = [];
-    for (const p of state.cfg.policies)
-      if (await chrome.permissions.contains({ origins: hostOrigins(p.host) }))
-        keep.push(p);
-    state.cfg.policies = keep;
-    const blocks = [];
-    for (const b of state.cfg.fullBlocks)
-      if (await chrome.permissions.contains({ origins: blockSpec(b).origins }))
-        blocks.push(b);
-    state.cfg.fullBlocks = blocks;
-    if (
-      state.cfg.feed &&
-      !(await chrome.permissions.contains({
-        origins: [new URL(state.cfg.feed).origin + "/*"],
-      }))
-    )
-      state.cfg.feed = "";
-    if (
-      state.cfg.strict?.all &&
-      !(await chrome.permissions.contains({
-        origins: ["http://*/*", "https://*/*"],
-      }))
-    )
-      state.cfg.strict = null;
-    await registerSites();
     await configureAlarms();
     await reconcile({ all: true });
   }),
 );
+
 function relevant() {
   return (
     state.cfg.policies.length ||
@@ -534,15 +855,16 @@ function relevant() {
     Object.values(state.cfg.visual).some((f) => Object.values(f).some(Boolean))
   );
 }
+
 function onNav(e) {
   if (e.frameId !== 0) return;
   queue(async () => {
-    if (!relevant()) return;
     const u = webURL(e.url),
       cursor = state.run.cursor;
     const pending = state.run.gates[e.tabId];
     if (pending && targetOfGate(e.url)?.href !== pending.url)
       delete state.run.gates[e.tabId];
+    if (!relevant()) return;
     if (u) {
       const site = siteFor(u.hostname);
       if (
@@ -577,9 +899,57 @@ function onNav(e) {
   });
 }
 chrome.webNavigation.onCommitted.addListener(onNav);
+chrome.webNavigation.onCompleted.addListener(onNav);
 chrome.webNavigation.onHistoryStateUpdated.addListener(onNav);
 chrome.webNavigation.onReferenceFragmentUpdated.addListener(onNav);
-function focused() {
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (
+    changeInfo.audible === undefined &&
+    !changeInfo.url &&
+    changeInfo.status !== "complete"
+  )
+    return;
+  queue(async () => {
+    if (changeInfo.audible !== undefined && state.cfg.pauseBackgroundMedia) {
+      await enforceMediaFocus({ targetTabId: tabId });
+    }
+    if (
+      state.cfg.policies.length ||
+      state.cfg.fullBlocks.length ||
+      state.cfg.strict
+    ) {
+      const u = webURL(changeInfo.url || tab?.url);
+      if (
+        state.cfg.strict ||
+        state.run.cursor ||
+        state.run.grants[tabId] ||
+        (u && (fullBlockFor(state.cfg, u) || selected(u)))
+      ) {
+        await reconcile({ tabId });
+      }
+    }
+  });
+});
+
+function handleFocusOrWindowChange() {
+  queue(async () => {
+    await checkActiveGates();
+    if (state.cfg.pauseBackgroundMedia) await enforceMediaFocus();
+    if (
+      state.cfg.policies.length ||
+      state.cfg.fullBlocks.length ||
+      state.cfg.strict
+    ) {
+      await reconcile();
+    }
+  });
+}
+
+chrome.tabs.onActivated.addListener(handleFocusOrWindowChange);
+chrome.windows.onFocusChanged.addListener(handleFocusOrWindowChange);
+chrome.windows.onBoundsChanged?.addListener(handleFocusOrWindowChange);
+chrome.idle.onStateChanged.addListener(() => {
   queue(async () => {
     if (
       state.cfg.policies.length ||
@@ -588,17 +958,28 @@ function focused() {
     )
       await reconcile();
   });
-}
-chrome.tabs.onActivated.addListener(focused);
-chrome.windows.onFocusChanged.addListener(focused);
-chrome.idle.onStateChanged.addListener(focused);
+});
+
 chrome.tabs.onRemoved.addListener((id) =>
   queue(async () => {
+    clearTimeout(pendingMuteChecks.get(id));
+    pendingMuteChecks.delete(id);
     delete state.run.grants[id];
     delete state.run.gates[id];
+    delete state.run.playingTabs[id];
+    delete state.run.autoMuted[id];
+    if (state.run.lastVisibleTabId === id) {
+      state.run.lastVisibleTabId = null;
+      state.run.lastVisibleAt = 0;
+    }
+    if (state.run.lastFocusedTabId === id) {
+      state.run.lastFocusedTabId = null;
+      state.run.lastFocusedAt = 0;
+    }
     if (state.run.cursor) await reconcile();
   }),
 );
+
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name === "feed")
     void checkFeed().catch((e) =>

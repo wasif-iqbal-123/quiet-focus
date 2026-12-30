@@ -10,6 +10,7 @@ export const defaults = () => ({
   challenge: false,
   password: null,
   feed: "",
+  pauseBackgroundMedia: true,
 });
 export function webURL(value) {
   try {
@@ -224,6 +225,8 @@ export function viewAction(c, u, t) {
       (f.blockExplore && /^\/explore(\/|$)/.test(p)))
   )
     return "Instagram section";
+  if (k === "facebook" && f.blockReels && /^\/reels?(\/|$)/.test(p))
+    return "Facebook Reels";
   if (
     k === "facebook" &&
     ((f.blockMarket && /^\/marketplace(\/|$)/.test(p)) ||

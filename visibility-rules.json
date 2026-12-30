@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": 2,
+  "version": 3,
   "sites": {
     "youtube": {
       "home": [
@@ -128,6 +128,23 @@
     "facebook": {
       "feed": ["[role='feed']", "[role='main'] [data-pagelet^='FeedUnit']"],
       "stories": ["[data-pagelet='Stories']", "[aria-label='Stories']"],
+      "reels": [
+        "a[href^='/reel']",
+        "a[href*='facebook.com/reel']",
+        "[aria-label='Reels']",
+        "[aria-label='Reels and short videos']",
+        "[data-pagelet*='Reel']",
+        "[role='tab'][aria-label='Reels']",
+        "li:has(a[href^='/reel'])",
+        "[data-pagelet^='FeedUnit']:has(a[href^='/reel/'])",
+        "[data-pagelet^='FeedUnit']:has(a[href^='/reels'])",
+        "[role='article']:has(a[href^='/reel/'])",
+        "[role='article']:has(a[href^='/reels'])",
+        "[role='region']:has(a[href^='/reel/'])",
+        "[role='region']:has(a[href^='/reels'])",
+        "section:has(a[href^='/reel/'])",
+        "section:has(a[href^='/reels'])"
+      ],
       "chat": [
         "[data-pagelet='RightRail'] [aria-label='Contacts']",
         "[role='complementary'] [aria-label='Contacts']"

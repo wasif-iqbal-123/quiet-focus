@@ -87,6 +87,16 @@ export const repairs = {
       ["news feed", "home feed"],
     ),
     stories: repair(region("Stories"), ["stories"]),
+    reels: repair(
+      [
+        ...region("Reels"),
+        ...region("Reels and short videos"),
+        "nav a[aria-label='Reels' i]",
+        "[role='navigation'] a[href^='/reel']",
+        "[role='tab'][aria-label='Reels' i]",
+      ],
+      ["reels", "reels and short videos"],
+    ),
     chat: repair([...region("Contacts"), ...region("Chat")], ["contacts"]),
     market: repair(["nav a[aria-label='Marketplace' i]"]),
     watch: repair(["nav a[aria-label='Watch' i]"]),

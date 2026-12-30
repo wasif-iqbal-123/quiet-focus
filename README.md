@@ -12,7 +12,10 @@ Quiet Focus is a local browser extension for hiding distracting page sections, p
 ## Use Quiet Focus
 
 - Open the toolbar popup on a site to block it, set a wait before opening it, or set a daily allowance.
-- Use **Settings → Visibility** to hide sections such as YouTube Shorts, comments, and end-of-video recommendations.
+- Time-limited websites and active Focus sessions display a floating countdown badge that can be clicked to move corners.
+- Entry pauses require staying on the pause tab with Brave open; switching tabs or minimizing restarts the wait timer.
+- Media focus automatically pauses video and audio when you switch away from a tab or minimize Brave (configurable under **Settings → Preferences**).
+- Use **Settings → Visibility** to hide sections such as YouTube Shorts, Facebook Reels, comments, and end-of-video recommendations.
 - Use **Settings → Site rules** for schedules and page-specific exceptions.
 
 Quiet Focus stores settings and activity in the Brave profile. Visibility rules work locally. An optional HTTPS source can provide updated selectors.

@@ -248,7 +248,8 @@ summary {
   cursor: pointer;
 }
 #notice:not(:empty),
-#status:not(:empty) {
+#status:not(:empty),
+#unlockstatus:not(:empty) {
   border-radius: 8px;
   background: var(--soft);
   padding: 8px 12px;
@@ -260,7 +261,8 @@ summary {
   z-index: 2;
 }
 #notice.error,
-#status.error {
+#status.error,
+#unlockstatus.error {
   color: var(--danger-ink);
   background: var(--danger);
 }
@@ -451,4 +453,33 @@ summary {
 }
 .popup .actions {
   margin-bottom: 0;
+}
+.challenge-phrase {
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--green);
+  font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas,
+    monospace;
+  font-size: 0.96rem;
+  letter-spacing: 0.01em;
+}
+.focus-clock {
+  display: inline-block;
+  margin: 6px auto 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--green);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#phraselabel {
+  margin: 12px 0;
+}
+#phraselabel .hint {
+  margin-top: 6px;
 }

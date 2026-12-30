@@ -30,10 +30,23 @@
               id="pass"
               type="password"
               autocomplete="current-password" /></label
-          ><label id="phraselabel"
-            ><span id="phrase"></span
-            ><input id="phraseinput" autocomplete="off" /></label
-          ><button>Unlock for five minutes</button>
+          >
+          <div id="phraselabel">
+            <label for="phraseinput">Type this phrase to unlock</label>
+            <p class="challenge-phrase" id="phrase"></p>
+            <input
+              id="phraseinput"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Type the phrase above…"
+            />
+            <p class="hint">
+              Mistakes will not clear what you typed. If it does not match, edit
+              your typo and submit again.
+            </p>
+          </div>
+          <p id="unlockstatus" role="status"></p>
+          <button>Unlock for five minutes</button>
         </form>
         <section id="visibility" class="pane">
           <h1>Visibility</h1>
@@ -407,6 +420,19 @@
               <p id="feedinfo" class="hint"></p>
             </details>
           </div>
+          <form id="mediafocus" class="card">
+            <h2>Media focus</h2>
+            <p class="hint">
+              Pause playing video and audio automatically when you switch to
+              another tab or minimize Brave. Stay on that tab to keep media
+              playing.
+            </p>
+            <label class="check"
+              ><input id="pausemedia" type="checkbox" />Pause video and audio
+              when leaving a tab or minimizing Brave</label
+            >
+            <button>Save media focus</button>
+          </form>
           <form id="protection" class="card">
             <h2>Settings lock</h2>
             <label class="check"

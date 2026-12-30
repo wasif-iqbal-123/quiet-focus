@@ -11,8 +11,17 @@ export function message(id, text, error = false) {
   el.classList.toggle("error", error);
 }
 export async function request(origins) {
+  if (await chrome.permissions.contains({ origins })) return;
   if (!(await chrome.permissions.request({ origins })))
     throw Error("Site access was declined.");
+}
+export function countdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h ? h + ":" + pad(m) + ":" + pad(s) : pad(m) + ":" + pad(s);
 }
 export function duration(ms) {
   if (ms < 60000) return Math.floor(ms / 1000) + "s";

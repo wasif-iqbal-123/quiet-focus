@@ -5,6 +5,7 @@ import {
   message,
   request,
   duration,
+  countdown,
   describeRule,
 } from "./ui.js";
 import { sites, siteFor, originsFor } from "./catalog.js";
@@ -12,7 +13,8 @@ import { policy, hostOrigins, dayKey, blockSpec } from "./core.js";
 const host = new URLSearchParams(location.search).get("site");
 let shown = siteFor(host || "") || "youtube",
   original = "",
-  view;
+  view,
+  strictClock;
 function showPane(id) {
   if (!["visibility", "rules", "activity", "preferences"].includes(id))
     id = "visibility";
@@ -247,14 +249,13 @@ function render() {
     }),
   );
   $("pool").value = c.shared;
-  $("strictinfo").textContent =
-    c.strict?.until > Date.now()
-      ? "Locked until " + new Date(c.strict.until).toLocaleString()
-      : "";
+  updateStrictClock();
   $("unlock").hidden = !view.locked;
+  if (!view.locked) message("unlockstatus", "");
   $("passlabel").hidden = !view.hasPassword;
   $("phraselabel").hidden = !c.challenge;
-  $("phrase").textContent = "Type “" + view.phrase + "”";
+  $("phrase").textContent = view.phrase;
+  $("pausemedia").checked = c.pauseBackgroundMedia !== false;
   $("challenge").checked = c.challenge;
   $("removePassLabel").hidden = !view.hasPassword;
   $("feed").value = c.feed;
@@ -362,16 +363,61 @@ listen("visualSchedule", "submit", () =>
     end: $("breakend").value,
   }),
 );
+function updateStrictClock() {
+  clearTimeout(strictClock);
+  const until = view?.cfg?.strict?.until || 0;
+  const rem = until - Date.now();
+  if (rem > 0) {
+    $("strictinfo").textContent =
+      "Focus session active · " +
+      countdown(rem) +
+      " remaining (ends at " +
+      new Date(until).toLocaleTimeString() +
+      ")";
+    strictClock = setTimeout(updateStrictClock, 1000);
+  } else {
+    $("strictinfo").textContent = "";
+    if (until > 0) {
+      ask("state")
+        .then((next) => {
+          view = next;
+          render();
+        })
+        .catch(() => {});
+    }
+  }
+}
 listen("date", "change", stats);
 listen("unlock", "submit", async () => {
-  await act(
-    "unlock",
-    { password: $("pass").value, phrase: $("phraseinput").value },
-    "Settings unlocked for five minutes.",
-  );
-  $("pass").value = "";
-  $("phraseinput").value = "";
+  message("unlockstatus", "");
+  try {
+    await act(
+      "unlock",
+      { password: $("pass").value, phrase: $("phraseinput").value },
+      "Settings unlocked for five minutes.",
+    );
+    $("pass").value = "";
+    $("phraseinput").value = "";
+    message("unlockstatus", "");
+  } catch (e) {
+    // Keep what the user typed so they can find and fix mistakes without starting over.
+    message("unlockstatus", e.message, true);
+    if (!$("phraselabel").hidden) $("phraseinput").focus();
+    else if (!$("passlabel").hidden) $("pass").focus();
+    throw e;
+  }
 });
+$("phraseinput").addEventListener("input", () => message("unlockstatus", ""));
+$("pass").addEventListener("input", () => message("unlockstatus", ""));
+listen("mediafocus", "submit", () =>
+  act(
+    "mediaFocus",
+    { enabled: $("pausemedia").checked },
+    $("pausemedia").checked
+      ? "Media focus enabled."
+      : "Media focus disabled.",
+  ),
+);
 listen("protection", "submit", async () => {
   await act("protection", {
     password: $("newpass").value,

@@ -172,6 +172,15 @@ export const sites = {
         label: "Stories",
         effect: "hide",
       },
+      reels: {
+        label: "Reels",
+        effect: "hide",
+        note: "Hides Reels shelves, feed cards, and navigation links.",
+      },
+      blockReels: {
+        label: "Block direct Reels pages",
+        note: "Shows a block screen if you open a Facebook Reel directly.",
+      },
       chat: {
         label: "Contacts sidebar",
         effect: "hide",
